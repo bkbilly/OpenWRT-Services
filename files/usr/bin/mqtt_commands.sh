@@ -6,8 +6,8 @@
 CMD_LOG="/tmp/openwrt_services_commands.log"
 
 append_list_item() {
-	local var="$1"
-	local val="$2"
+	local val="$1"
+	local var="$2"
 	eval "$var=\"\${$var:+\$$var }$val\""
 }
 

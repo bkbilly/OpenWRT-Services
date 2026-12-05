@@ -26,7 +26,10 @@ scan_once() {
 	local clients_json="" count=0 first=1 now json entry
 
 	if command -v iwinfo >/dev/null 2>&1; then
-		ifaces=$(iwinfo 2>/dev/null | awk '/^[a-zA-Z0-9._-]+  ESSID:/ {print $1}')
+		ifaces=$(iwinfo 2>/dev/null | awk '/ESSID:/ {print $1}')
+		if [ -z "$ifaces" ] && command -v ubus >/dev/null 2>&1; then
+			ifaces=$(ubus list 'hostapd.*' 2>/dev/null | sed 's/^hostapd\.//')
+		fi
 		for dev in $ifaces; do
 			essid=$(iwinfo "$dev" info 2>/dev/null | awk -F'ESSID: "' '/ESSID:/ {sub(/".*/, "", $2); print $2}')
 			channel=$(iwinfo "$dev" info 2>/dev/null | awk '/Channel:/ {for(i=1;i<=NF;i++) if($i=="Channel:") print $(i+1)}')
