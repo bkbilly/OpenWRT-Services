@@ -1,6 +1,8 @@
 #!/bin/sh
 # Shared helpers for OpenWRT-Services
 
+MQTT_STATUS_FILE="/tmp/openwrt_services_mqtt_status"
+
 load_mqtt_config() {
 	config_load openwrt_services
 	config_get MQTT_HOST mqtt host "192.168.1.1"
@@ -12,6 +14,7 @@ load_mqtt_config() {
 mqtt_publish() {
 	local topic="$1"
 	local message="$2"
+	local err_out rc now
 
 	if [ -z "$MQTT_HOST" ] || [ -z "$topic" ]; then
 		return 1
@@ -25,7 +28,18 @@ mqtt_publish() {
 		set -- "$@" -P "$MQTT_PASS"
 	fi
 
-	mosquitto_pub "$@"
+	err_out=$(mosquitto_pub "$@" 2>&1)
+	rc=$?
+	now=$(date '+%Y-%m-%d %H:%M:%S')
+
+	if [ "$rc" -eq 0 ]; then
+		printf 'ok|%s|%s|\n' "$now" "$topic" > "$MQTT_STATUS_FILE"
+	else
+		err_out=$(printf '%s' "$err_out" | tr '\n|' '  ')
+		printf 'error|%s|%s|%s\n' "$now" "$topic" "${err_out:-exit code $rc}" > "$MQTT_STATUS_FILE"
+	fi
+
+	return "$rc"
 }
 
 is_service_enabled() {

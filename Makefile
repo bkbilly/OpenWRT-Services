@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openwrt-services
 PKG_VERSION?=1.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_LICENSE:=GPL-3.0
 PKG_MAINTAINER:=bkbilly
@@ -46,6 +46,9 @@ define Package/luci-app-openwrt-services/install
 	$(INSTALL_DIR) $(1)/usr/lib/openwrt-services
 	$(INSTALL_DATA) ./files/usr/lib/openwrt-services/common.sh $(1)/usr/lib/openwrt-services/common.sh
 
+	$(INSTALL_DIR) $(1)/usr/libexec/rpcd
+	$(INSTALL_BIN) ./files/usr/libexec/rpcd/openwrt_services $(1)/usr/libexec/rpcd/openwrt_services
+
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_BIN) ./files/usr/bin/network_speed.sh $(1)/usr/bin/network_speed.sh
 	$(INSTALL_BIN) ./files/usr/bin/ip_monitor.sh $(1)/usr/bin/ip_monitor.sh
@@ -70,6 +73,7 @@ if [ -z "$${IPKG_INSTROOT}" ]; then
 	for svc in network_speed ip_monitor new_device_monitor; do
 		/etc/init.d/$$svc enable >/dev/null 2>&1 || true
 	done
+	/etc/init.d/rpcd reload >/dev/null 2>&1 || true
 	rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/*
 fi
 exit 0

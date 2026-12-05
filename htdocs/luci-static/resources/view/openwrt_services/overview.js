@@ -4,6 +4,7 @@
 'require rpc';
 'require uci';
 'require ui';
+'require fs';
 
 var callServiceList = rpc.declare({
 	object: 'service',
@@ -17,6 +18,13 @@ var callInitAction = rpc.declare({
 	method: 'setInitAction',
 	params: ['name', 'action'],
 	expect: { result: false }
+});
+
+var callTestMqtt = rpc.declare({
+	object: 'openwrt_services',
+	method: 'test_mqtt',
+	params: ['host', 'port', 'username', 'password'],
+	expect: { '': {} }
 });
 
 var SERVICES = [
@@ -36,11 +44,37 @@ function isServiceRunning(serviceData, name) {
 	return false;
 }
 
+function renderMqttLastStatus(raw) {
+	var text = (raw || '').trim();
+	if (!text) {
+		return E('span', { 'class': 'label' }, _('No publish recorded yet'));
+	}
+	var parts = text.split('|');
+	var state = parts[0];
+	var ts = parts[1] || '';
+	var topic = parts[2] || '';
+	var err = parts[3] || '';
+
+	if (state === 'ok') {
+		return E('span', {}, [
+			E('span', { 'class': 'label success' }, _('Connected')),
+			' ',
+			E('span', {}, _('%s — %s').format(ts, topic))
+		]);
+	}
+	return E('span', {}, [
+		E('span', { 'class': 'label important' }, _('Failed')),
+		' ',
+		E('span', {}, _('%s — %s (%s)').format(ts, topic, err || _('unknown error')))
+	]);
+}
+
 return view.extend({
 	load: function() {
 		return Promise.all([
 			uci.load('openwrt_services'),
-			callServiceList()
+			callServiceList(),
+			fs.read('/tmp/openwrt_services_mqtt_status').catch(function() { return ''; })
 		]);
 	},
 
@@ -54,6 +88,7 @@ return view.extend({
 
 	render: function(data) {
 		var serviceData = data[1] || {};
+		var mqttStatusRaw = data[2] || '';
 		var self = this;
 
 		var statusRows = SERVICES.map(function(svc) {
@@ -95,7 +130,11 @@ return view.extend({
 					E('th', { 'class': 'th' }, _('Status')),
 					E('th', { 'class': 'th' }, _('Actions'))
 				])
-			].concat(statusRows))
+			].concat(statusRows)),
+			E('div', { 'style': 'margin-top: 12px;' }, [
+				E('strong', {}, _('Last MQTT Publish: ')),
+				renderMqttLastStatus(mqttStatusRaw)
+			])
 		]);
 
 		var m = new form.Map('openwrt_services', _('OpenWrt Services — MQTT Configuration'),
@@ -104,25 +143,58 @@ return view.extend({
 		var s = m.section(form.NamedSection, 'mqtt', 'mqtt', _('MQTT Broker'));
 		s.anonymous = true;
 
-		var o = s.option(form.Value, 'host', _('Broker Host / IP'));
-		o.datatype = 'host';
-		o.default = '192.168.1.1';
-		o.rmempty = false;
+		var oHost = s.option(form.Value, 'host', _('Broker Host / IP'));
+		oHost.datatype = 'host';
+		oHost.default = '192.168.1.1';
+		oHost.rmempty = false;
 
-		o = s.option(form.Value, 'port', _('Broker Port'));
-		o.datatype = 'port';
-		o.default = '1883';
-		o.rmempty = false;
+		var oPort = s.option(form.Value, 'port', _('Broker Port'));
+		oPort.datatype = 'port';
+		oPort.default = '1883';
+		oPort.rmempty = false;
 
-		o = s.option(form.Value, 'username', _('Username'));
-		o.optional = true;
+		var oUser = s.option(form.Value, 'username', _('Username'));
+		oUser.optional = true;
 
-		o = s.option(form.Value, 'password', _('Password'));
-		o.password = true;
-		o.optional = true;
+		var oPass = s.option(form.Value, 'password', _('Password'));
+		oPass.password = true;
+		oPass.optional = true;
+
+		var testResultBox = E('div', { 'style': 'margin-top: 10px;' });
+
+		var testSection = E('div', { 'class': 'cbi-section' }, [
+			E('button', {
+				'class': 'btn cbi-button cbi-button-action',
+				'click': function(ev) {
+					ev.preventDefault();
+					var host = oHost.formvalue('mqtt') || uci.get('openwrt_services', 'mqtt', 'host') || '';
+					var port = oPort.formvalue('mqtt') || uci.get('openwrt_services', 'mqtt', 'port') || '1883';
+					var user = oUser.formvalue('mqtt');
+					var pass = oPass.formvalue('mqtt');
+					if (user === undefined) user = uci.get('openwrt_services', 'mqtt', 'username') || '';
+					if (pass === undefined) pass = uci.get('openwrt_services', 'mqtt', 'password') || '';
+
+					testResultBox.innerHTML = '';
+					testResultBox.appendChild(E('span', { 'class': 'spinning' }, _('Testing MQTT connection...')));
+
+					return callTestMqtt(host, port, user, pass).then(function(res) {
+						testResultBox.innerHTML = '';
+						var ok = res && res.ok;
+						testResultBox.appendChild(E('div', {
+							'class': ok ? 'alert-message success' : 'alert-message warning'
+						}, (res && res.message) ? res.message : _('No response from rpcd.')));
+					}).catch(function(err) {
+						testResultBox.innerHTML = '';
+						testResultBox.appendChild(E('div', { 'class': 'alert-message warning' },
+							_('Test failed: %s').format(err.message)));
+					});
+				}
+			}, _('Test MQTT Connection')),
+			testResultBox
+		]);
 
 		return m.render().then(function(formEl) {
-			return E('div', {}, [statusTable, formEl]);
+			return E('div', {}, [statusTable, formEl, testSection]);
 		});
 	}
 });

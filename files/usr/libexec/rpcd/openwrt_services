@@ -1,0 +1,63 @@
+#!/bin/sh
+
+. /usr/share/libubox/jshn.sh
+. /lib/functions.sh
+. /usr/lib/openwrt-services/common.sh
+
+case "$1" in
+	list)
+		json_init
+		json_add_object "test_mqtt"
+		json_add_string "host" "String"
+		json_add_string "port" "String"
+		json_add_string "username" "String"
+		json_add_string "password" "String"
+		json_close_object
+		json_dump
+		;;
+	call)
+		case "$2" in
+			test_mqtt)
+				read -r input
+				load_mqtt_config
+
+				if [ -n "$input" ]; then
+					json_load "$input"
+					json_get_var in_host host
+					json_get_var in_port port
+					json_get_var in_user username
+					json_get_var in_pass password
+					[ -n "$in_host" ] && MQTT_HOST="$in_host"
+					[ -n "$in_port" ] && MQTT_PORT="$in_port"
+					[ -n "$in_user" ] && MQTT_USER="$in_user"
+					[ -n "$in_pass" ] && MQTT_PASS="$in_pass"
+				fi
+
+				if [ -z "$MQTT_HOST" ]; then
+					json_init
+					json_add_boolean "ok" 0
+					json_add_string "message" "MQTT host is empty."
+					json_dump
+					exit 0
+				fi
+
+				set -- -h "$MQTT_HOST" -p "${MQTT_PORT:-1883}" -t "openwrt/services/test" -m "ok" -q 1
+				[ -n "$MQTT_USER" ] && set -- "$@" -u "$MQTT_USER"
+				[ -n "$MQTT_PASS" ] && set -- "$@" -P "$MQTT_PASS"
+
+				err_out=$(mosquitto_pub "$@" 2>&1)
+				rc=$?
+
+				json_init
+				if [ "$rc" -eq 0 ]; then
+					json_add_boolean "ok" 1
+					json_add_string "message" "Connected to ${MQTT_HOST}:${MQTT_PORT:-1883} and published test message to openwrt/services/test."
+				else
+					json_add_boolean "ok" 0
+					json_add_string "message" "${err_out:-mosquitto_pub failed with exit code $rc}"
+				fi
+				json_dump
+				;;
+		esac
+		;;
+esac

@@ -3,11 +3,13 @@
 		"description": "Grant access to OpenWrt Services configuration and status",
 		"read": {
 			"ubus": {
-				"service": [ "list" ]
+				"service": [ "list" ],
+				"openwrt_services": [ "test_mqtt" ]
 			},
 			"file": {
 				"/etc/new_device_monitor/known_devices.txt": [ "read" ],
-				"/var/log/new_device_monitor.log": [ "read" ]
+				"/var/log/new_device_monitor.log": [ "read" ],
+				"/tmp/openwrt_services_mqtt_status": [ "read" ]
 			},
 			"uci": [ "openwrt_services" ]
 		},
