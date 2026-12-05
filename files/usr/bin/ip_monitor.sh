@@ -25,8 +25,10 @@ publish_ha_discovery() {
 
 	for ip in $TARGET_IPS; do
 		topic_suffix=$(echo "$ip" | sed 's/\./_/g')
-		ha_publish_discovery "binary_sensor" "ip_${topic_suffix}" \
-			"{\"name\":\"IP ${ip}\",\"unique_id\":\"openwrt_${HA_DEVICE_ID}_ip_${topic_suffix}\",\"state_topic\":\"${MQTT_TOPIC}/${topic_suffix}\",\"value_template\":\"{{ value_json.status }}\",\"payload_on\":\"online\",\"payload_off\":\"offline\",\"device_class\":\"connectivity\",\"json_attributes_topic\":\"${MQTT_TOPIC}/${topic_suffix}\",\"device\":${dev}}"
+		# Clear any legacy binary_sensor discovery entry
+		mqtt_publish "${HA_PREFIX}/binary_sensor/${HA_DEVICE_ID}/ip_${topic_suffix}/config" "" "1"
+		ha_publish_discovery "device_tracker" "ip_${topic_suffix}" \
+			"{\"name\":\"IP ${ip}\",\"unique_id\":\"openwrt_${HA_DEVICE_ID}_ip_${topic_suffix}\",\"state_topic\":\"${MQTT_TOPIC}/${topic_suffix}\",\"value_template\":\"{{ value_json.status }}\",\"payload_home\":\"online\",\"payload_not_home\":\"offline\",\"source_type\":\"router\",\"json_attributes_topic\":\"${MQTT_TOPIC}/${topic_suffix}\",\"device\":${dev}}"
 	done
 }
 
