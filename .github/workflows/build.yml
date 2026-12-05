@@ -82,7 +82,11 @@ jobs:
                 openssl pkey -in /tmp/private-key.pem -pubout -out /out/openwrt-services.pem
                 APK_BIN=$(find staging_dir/host/bin -name "apk" -type f | head -n1)
                 if [ -n "$APK_BIN" ]; then
+                  for pkg in /out/*.apk; do
+                    "$APK_BIN" --allow-untrusted adbsign --sign-key /tmp/private-key.pem "$pkg"
+                  done
                   "$APK_BIN" mkndx \
+                    --allow-untrusted \
                     --keys-dir /out \
                     --sign /tmp/private-key.pem \
                     --output /out/packages.adb \
