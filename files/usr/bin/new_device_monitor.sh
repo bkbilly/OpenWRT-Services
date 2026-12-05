@@ -9,9 +9,19 @@ load_config() {
 	load_mqtt_config
 	config_get ARP_SCAN_INTERVAL new_device_monitor arp_scan_interval "60"
 	config_get MQTT_TOPIC new_device_monitor topic "openwrt/network/new_device"
+	config_get_bool RETAIN new_device_monitor retain 0
 	config_get KNOWN_DEVICES_FILE new_device_monitor known_devices_file "/etc/new_device_monitor/known_devices.txt"
 	config_get IP_HOSTNAME_MAP_FILE new_device_monitor ip_hostname_map_file "/etc/new_device_monitor/ip_hostname_map.txt"
 	config_get LOG_FILE new_device_monitor log_file "/var/log/new_device_monitor.log"
+}
+
+publish_ha_discovery() {
+	[ "$HA_DISCOVERY" -eq 1 ] || return 0
+	local dev
+	dev=$(ha_device_json)
+
+	ha_publish_discovery "sensor" "new_device" \
+		"{\"name\":\"Last New Device\",\"unique_id\":\"openwrt_${HA_DEVICE_ID}_new_device\",\"state_topic\":\"${MQTT_TOPIC}\",\"value_template\":\"{{ value_json.hostname | default(value_json.ip) }}\",\"json_attributes_topic\":\"${MQTT_TOPIC}\",\"icon\":\"mdi:lan-connect\",\"device\":${dev}}"
 }
 
 log_message() {
@@ -104,7 +114,7 @@ add_and_notify_device() {
 	json_msg="${json_msg}}"
 
 	log_message "JSON Msg: $json_msg"
-	mqtt_publish "$MQTT_TOPIC" "$json_msg"
+	mqtt_publish "$MQTT_TOPIC" "$json_msg" "$RETAIN"
 }
 
 DHCP_PID=""
@@ -126,6 +136,7 @@ log_message "Initial wait to allow network to initialize..."
 sleep 10
 log_message "Starting new device monitor..."
 
+publish_ha_discovery
 load_dhcp_leases_map
 
 log_message "Initial neighbor table scan to populate known devices..."

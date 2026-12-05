@@ -9,11 +9,21 @@ load_mqtt_config() {
 	config_get MQTT_PORT mqtt port "1883"
 	config_get MQTT_USER mqtt username ""
 	config_get MQTT_PASS mqtt password ""
+	config_get_bool HA_DISCOVERY mqtt ha_discovery 0
+	config_get HA_PREFIX mqtt ha_prefix "homeassistant"
+	config_get HA_DEVICE_NAME mqtt device_name ""
+
+	if [ -z "$HA_DEVICE_NAME" ]; then
+		HA_DEVICE_NAME=$(uci -q get system.@system[0].hostname || cat /proc/sys/kernel/hostname 2>/dev/null || echo "OpenWrt")
+	fi
+
+	HA_DEVICE_ID=$(printf '%s' "$HA_DEVICE_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_]/_/g')
 }
 
 mqtt_publish() {
 	local topic="$1"
 	local message="$2"
+	local retain="$3"
 	local err_out rc now
 
 	if [ -z "$MQTT_HOST" ] || [ -z "$topic" ]; then
@@ -21,6 +31,9 @@ mqtt_publish() {
 	fi
 
 	set -- -h "$MQTT_HOST" -p "${MQTT_PORT:-1883}" -t "$topic" -m "$message" -q 1
+	if [ "$retain" = "1" ]; then
+		set -- "$@" -r
+	fi
 	if [ -n "$MQTT_USER" ]; then
 		set -- "$@" -u "$MQTT_USER"
 	fi
@@ -40,6 +53,20 @@ mqtt_publish() {
 	fi
 
 	return "$rc"
+}
+
+ha_device_json() {
+	printf '{"identifiers":["openwrt_%s"],"name":"%s","manufacturer":"OpenWrt","model":"Router"}' \
+		"$HA_DEVICE_ID" "$HA_DEVICE_NAME"
+}
+
+ha_publish_discovery() {
+	local component="$1"
+	local object_id="$2"
+	local payload="$3"
+
+	[ "$HA_DISCOVERY" -eq 1 ] || return 0
+	mqtt_publish "${HA_PREFIX}/${component}/${HA_DEVICE_ID}/${object_id}/config" "$payload" "1"
 }
 
 is_service_enabled() {

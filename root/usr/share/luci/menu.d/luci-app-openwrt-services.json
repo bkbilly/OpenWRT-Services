@@ -41,5 +41,21 @@
 			"type": "view",
 			"path": "openwrt_services/new_device_monitor"
 		}
+	},
+	"admin/services/openwrt_services/system_monitor": {
+		"title": "System Monitor",
+		"order": 50,
+		"action": {
+			"type": "view",
+			"path": "openwrt_services/system_monitor"
+		}
+	},
+	"admin/services/openwrt_services/wifi_monitor": {
+		"title": "Wi-Fi Clients",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "openwrt_services/wifi_monitor"
+		}
 	}
 }

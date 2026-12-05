@@ -6,8 +6,33 @@ uci -q batch <<-EOF >/dev/null
 	add_list ucitrack.@openwrt_services[-1].init='network_speed'
 	add_list ucitrack.@openwrt_services[-1].init='ip_monitor'
 	add_list ucitrack.@openwrt_services[-1].init='new_device_monitor'
+	add_list ucitrack.@openwrt_services[-1].init='system_monitor'
+	add_list ucitrack.@openwrt_services[-1].init='wifi_monitor'
 	commit ucitrack
 EOF
+
+if ! uci -q get openwrt_services.system_monitor >/dev/null 2>&1; then
+	uci -q batch <<-EOF >/dev/null
+		set openwrt_services.system_monitor=service
+		set openwrt_services.system_monitor.enabled='0'
+		set openwrt_services.system_monitor.interval='30'
+		set openwrt_services.system_monitor.topic='openwrt/system'
+		set openwrt_services.system_monitor.wan_interface='wan'
+		set openwrt_services.system_monitor.retain='1'
+		commit openwrt_services
+	EOF
+fi
+
+if ! uci -q get openwrt_services.wifi_monitor >/dev/null 2>&1; then
+	uci -q batch <<-EOF >/dev/null
+		set openwrt_services.wifi_monitor=service
+		set openwrt_services.wifi_monitor.enabled='0'
+		set openwrt_services.wifi_monitor.interval='30'
+		set openwrt_services.wifi_monitor.topic='openwrt/wifi'
+		set openwrt_services.wifi_monitor.retain='1'
+		commit openwrt_services
+	EOF
+fi
 
 rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/*
 exit 0

@@ -46,6 +46,9 @@ return view.extend({
 		o.default = 'openwrt/network/new_device';
 		o.rmempty = false;
 
+		o = s.option(form.Flag, 'retain', _('Retain MQTT Messages'));
+		o.rmempty = false;
+
 		o = s.option(form.Value, 'known_devices_file', _('Known Devices File'));
 		o.default = '/etc/new_device_monitor/known_devices.txt';
 		o.rmempty = false;

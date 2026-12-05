@@ -3,6 +3,8 @@
 . /lib/functions.sh
 . /usr/lib/openwrt-services/common.sh
 
+STATUS_FILE="/tmp/openwrt_services_ip_monitor.json"
+
 append_target_ip() {
 	TARGET_IPS="${TARGET_IPS:+$TARGET_IPS }$1"
 }
@@ -12,7 +14,20 @@ load_config() {
 	load_mqtt_config
 	config_get INTERVAL ip_monitor interval "10"
 	config_get MQTT_TOPIC ip_monitor topic "openwrt/presence"
+	config_get_bool RETAIN ip_monitor retain 1
 	config_list_foreach ip_monitor target_ip append_target_ip
+}
+
+publish_ha_discovery() {
+	[ "$HA_DISCOVERY" -eq 1 ] || return 0
+	local dev ip topic_suffix
+	dev=$(ha_device_json)
+
+	for ip in $TARGET_IPS; do
+		topic_suffix=$(echo "$ip" | sed 's/\./_/g')
+		ha_publish_discovery "binary_sensor" "ip_${topic_suffix}" \
+			"{\"name\":\"IP ${ip}\",\"unique_id\":\"openwrt_${HA_DEVICE_ID}_ip_${topic_suffix}\",\"state_topic\":\"${MQTT_TOPIC}/${topic_suffix}\",\"value_template\":\"{{ value_json.status }}\",\"payload_on\":\"online\",\"payload_off\":\"offline\",\"device_class\":\"connectivity\",\"json_attributes_topic\":\"${MQTT_TOPIC}/${topic_suffix}\",\"device\":${dev}}"
+	done
 }
 
 get_hostname() {
@@ -24,6 +39,7 @@ get_hostname() {
 
 scan_once() {
 	local ip arp_output mac_addr arp_status status host_name json_payload topic_suffix
+	local devices_json="" first=1 now
 
 	for ip in $TARGET_IPS; do
 		arp_output=$(ip neigh show "$ip")
@@ -50,8 +66,18 @@ scan_once() {
 		')
 
 		topic_suffix=$(echo "$ip" | sed 's/\./_/g')
-		mqtt_publish "${MQTT_TOPIC}/${topic_suffix}" "$json_payload"
+		mqtt_publish "${MQTT_TOPIC}/${topic_suffix}" "$json_payload" "$RETAIN"
+
+		if [ "$first" -eq 1 ]; then
+			devices_json="$json_payload"
+			first=0
+		else
+			devices_json="${devices_json},${json_payload}"
+		fi
 	done
+
+	now=$(date '+%Y-%m-%d %H:%M:%S')
+	printf '{"timestamp":"%s","devices":[%s]}\n' "$now" "$devices_json" > "${STATUS_FILE}.tmp" && mv "${STATUS_FILE}.tmp" "$STATUS_FILE"
 }
 
 load_config
@@ -60,6 +86,8 @@ if [ "$1" = "--once" ]; then
 	scan_once
 	exit $?
 fi
+
+publish_ha_discovery
 
 while :; do
 	scan_once

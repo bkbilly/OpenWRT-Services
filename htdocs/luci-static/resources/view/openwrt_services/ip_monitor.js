@@ -1,9 +1,84 @@
 'use strict';
 'require view';
 'require form';
+'require fs';
+'require rpc';
+'require ui';
+
+var callRunOnce = rpc.declare({
+	object: 'openwrt_services',
+	method: 'run_once',
+	params: ['service'],
+	expect: { '': {} }
+});
+
+function renderIpTable(raw) {
+	if (!raw) {
+		return E('div', { 'class': 'cbi-value-description' }, _('No scan recorded yet. Click "Scan Now" or enable the service.'));
+	}
+	try {
+		var d = JSON.parse(raw);
+		var devices = d.devices || [];
+		var rows = devices.map(function(dev) {
+			var online = dev.status === 'online';
+			return E('tr', { 'class': 'tr' }, [
+				E('td', { 'class': 'td' }, dev.ip || '-'),
+				E('td', { 'class': 'td' }, dev.hostname || '-'),
+				E('td', { 'class': 'td' }, dev.mac || '-'),
+				E('td', { 'class': 'td' }, dev.arp_status || '-'),
+				E('td', { 'class': 'td' }, E('span', {
+					'class': online ? 'label success' : 'label important'
+				}, online ? _('Online') : _('Offline')))
+			]);
+		});
+
+		return E('div', {}, [
+			E('div', { 'class': 'cbi-value-description', 'style': 'margin-bottom: 6px;' },
+				_('Last scan: %s').format(d.timestamp || '-')),
+			E('table', { 'class': 'table' }, [
+				E('tr', { 'class': 'tr table-titles' }, [
+					E('th', { 'class': 'th' }, _('IP Address')),
+					E('th', { 'class': 'th' }, _('Hostname')),
+					E('th', { 'class': 'th' }, _('MAC')),
+					E('th', { 'class': 'th' }, _('ARP State')),
+					E('th', { 'class': 'th' }, _('Status'))
+				])
+			].concat(rows))
+		]);
+	} catch (e) {
+		return E('div', {}, _('Unable to parse status.'));
+	}
+}
 
 return view.extend({
-	render: function() {
+	load: function() {
+		return fs.read('/tmp/openwrt_services_ip_monitor.json').catch(function() { return ''; });
+	},
+
+	render: function(rawStatus) {
+		var statusContainer = E('div', {}, renderIpTable(rawStatus));
+
+		var liveSection = E('div', { 'class': 'cbi-section' }, [
+			E('h3', {}, _('Monitored Devices Status')),
+			statusContainer,
+			E('div', { 'style': 'margin-top: 10px;' }, [
+				E('button', {
+					'class': 'btn cbi-button cbi-button-action',
+					'click': function(ev) {
+						ev.preventDefault();
+						return callRunOnce('ip_monitor').then(function(res) {
+							if (res && !res.ok)
+								ui.addNotification(null, E('p', res.message));
+							return fs.read('/tmp/openwrt_services_ip_monitor.json').catch(function() { return ''; });
+						}).then(function(updated) {
+							statusContainer.innerHTML = '';
+							statusContainer.appendChild(renderIpTable(updated));
+						});
+					}
+				}, _('Scan Now'))
+			])
+		]);
+
 		var m = new form.Map('openwrt_services', _('IP Presence Monitor'),
 			_('Tracks device presence by querying the ARP/neighbor table and publishes JSON payloads via MQTT.'));
 
@@ -23,10 +98,15 @@ return view.extend({
 		o.default = 'openwrt/presence';
 		o.rmempty = false;
 
+		o = s.option(form.Flag, 'retain', _('Retain MQTT Messages'));
+		o.rmempty = false;
+
 		o = s.option(form.DynamicList, 'target_ip', _('Target IP Addresses'),
 			_('IPv4 addresses to monitor for presence.'));
 		o.datatype = 'ip4addr';
 
-		return m.render();
+		return m.render().then(function(formEl) {
+			return E('div', {}, [liveSection, formEl]);
+		});
 	}
 });

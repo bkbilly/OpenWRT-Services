@@ -1,8 +1,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openwrt-services
-PKG_VERSION?=1.0.0
-PKG_RELEASE:=2
+PKG_VERSION?=1.1.0
+PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0
 PKG_MAINTAINER:=bkbilly
@@ -20,7 +20,8 @@ endef
 
 define Package/luci-app-openwrt-services/description
   Web interface and UCI-managed services for OpenWrt:
-  Network Speed Monitor, IP Presence Monitor, and New Device Monitor.
+  Network Speed Monitor, IP Presence Monitor, New Device Monitor,
+  Router System Monitor, and Wi-Fi Client Monitor.
 endef
 
 define Package/luci-app-openwrt-services/conffiles
@@ -39,6 +40,8 @@ define Package/luci-app-openwrt-services/install
 	$(INSTALL_BIN) ./files/etc/init.d/network_speed $(1)/etc/init.d/network_speed
 	$(INSTALL_BIN) ./files/etc/init.d/ip_monitor $(1)/etc/init.d/ip_monitor
 	$(INSTALL_BIN) ./files/etc/init.d/new_device_monitor $(1)/etc/init.d/new_device_monitor
+	$(INSTALL_BIN) ./files/etc/init.d/system_monitor $(1)/etc/init.d/system_monitor
+	$(INSTALL_BIN) ./files/etc/init.d/wifi_monitor $(1)/etc/init.d/wifi_monitor
 
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./files/etc/uci-defaults/99-openwrt-services $(1)/etc/uci-defaults/99-openwrt-services
@@ -53,6 +56,8 @@ define Package/luci-app-openwrt-services/install
 	$(INSTALL_BIN) ./files/usr/bin/network_speed.sh $(1)/usr/bin/network_speed.sh
 	$(INSTALL_BIN) ./files/usr/bin/ip_monitor.sh $(1)/usr/bin/ip_monitor.sh
 	$(INSTALL_BIN) ./files/usr/bin/new_device_monitor.sh $(1)/usr/bin/new_device_monitor.sh
+	$(INSTALL_BIN) ./files/usr/bin/system_monitor.sh $(1)/usr/bin/system_monitor.sh
+	$(INSTALL_BIN) ./files/usr/bin/wifi_monitor.sh $(1)/usr/bin/wifi_monitor.sh
 
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/openwrt_services
 	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/openwrt_services/*.js \
@@ -70,7 +75,7 @@ endef
 define Package/luci-app-openwrt-services/postinst
 #!/bin/sh
 if [ -z "$${IPKG_INSTROOT}" ]; then
-	for svc in network_speed ip_monitor new_device_monitor; do
+	for svc in network_speed ip_monitor new_device_monitor system_monitor wifi_monitor; do
 		/etc/init.d/$$svc enable >/dev/null 2>&1 || true
 	done
 	/etc/init.d/rpcd reload >/dev/null 2>&1 || true

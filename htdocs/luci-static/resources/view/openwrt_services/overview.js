@@ -30,7 +30,9 @@ var callTestMqtt = rpc.declare({
 var SERVICES = [
 	{ id: 'network_speed', label: _('Network Speed') },
 	{ id: 'ip_monitor', label: _('IP Presence Monitor') },
-	{ id: 'new_device_monitor', label: _('New Device Monitor') }
+	{ id: 'new_device_monitor', label: _('New Device Monitor') },
+	{ id: 'system_monitor', label: _('System Monitor') },
+	{ id: 'wifi_monitor', label: _('Wi-Fi Clients') }
 ];
 
 function isServiceRunning(serviceData, name) {
@@ -137,8 +139,8 @@ return view.extend({
 			])
 		]);
 
-		var m = new form.Map('openwrt_services', _('OpenWrt Services — MQTT Configuration'),
-			_('Shared MQTT broker settings used by all OpenWrt Services.'));
+		var m = new form.Map('openwrt_services', _('OpenWrt Services — MQTT & Home Assistant'),
+			_('Shared MQTT broker and Home Assistant discovery settings used by all OpenWrt Services.'));
 
 		var s = m.section(form.NamedSection, 'mqtt', 'mqtt', _('MQTT Broker'));
 		s.anonymous = true;
@@ -159,6 +161,19 @@ return view.extend({
 		var oPass = s.option(form.Value, 'password', _('Password'));
 		oPass.password = true;
 		oPass.optional = true;
+
+		var oHa = s.option(form.Flag, 'ha_discovery', _('Home Assistant Discovery'),
+			_('Automatically publish retained MQTT discovery configs for enabled services on startup.'));
+		oHa.rmempty = false;
+
+		var oPrefix = s.option(form.Value, 'ha_prefix', _('Discovery Prefix'));
+		oPrefix.default = 'homeassistant';
+		oPrefix.depends('ha_discovery', '1');
+
+		var oDevName = s.option(form.Value, 'device_name', _('Device Name (optional)'),
+			_('Name shown in Home Assistant (defaults to router hostname).'));
+		oDevName.optional = true;
+		oDevName.depends('ha_discovery', '1');
 
 		var testResultBox = E('div', { 'style': 'margin-top: 10px;' });
 

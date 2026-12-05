@@ -13,6 +13,9 @@ case "$1" in
 		json_add_string "username" "String"
 		json_add_string "password" "String"
 		json_close_object
+		json_add_object "run_once"
+		json_add_string "service" "String"
+		json_close_object
 		json_dump
 		;;
 	call)
@@ -57,6 +60,36 @@ case "$1" in
 					json_add_string "message" "${err_out:-mosquitto_pub failed with exit code $rc}"
 				fi
 				json_dump
+				;;
+			run_once)
+				read -r input
+				svc=""
+				if [ -n "$input" ]; then
+					json_load "$input"
+					json_get_var svc service
+				fi
+
+				case "$svc" in
+					network_speed|ip_monitor|system_monitor|wifi_monitor)
+						out=$("/usr/bin/${svc}.sh" --once 2>&1)
+						rc=$?
+						json_init
+						if [ "$rc" -eq 0 ]; then
+							json_add_boolean "ok" 1
+							json_add_string "message" "${svc} scan completed."
+						else
+							json_add_boolean "ok" 0
+							json_add_string "message" "${out:-${svc} exited with code $rc}"
+						fi
+						json_dump
+						;;
+					*)
+						json_init
+						json_add_boolean "ok" 0
+						json_add_string "message" "Invalid service: ${svc}"
+						json_dump
+						;;
+				esac
 				;;
 		esac
 		;;

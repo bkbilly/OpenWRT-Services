@@ -4,12 +4,16 @@
 		"read": {
 			"ubus": {
 				"service": [ "list" ],
-				"openwrt_services": [ "test_mqtt" ]
+				"openwrt_services": [ "test_mqtt", "run_once" ]
 			},
 			"file": {
 				"/etc/new_device_monitor/known_devices.txt": [ "read" ],
 				"/var/log/new_device_monitor.log": [ "read" ],
-				"/tmp/openwrt_services_mqtt_status": [ "read" ]
+				"/tmp/openwrt_services_mqtt_status": [ "read" ],
+				"/tmp/openwrt_services_network_speed.json": [ "read" ],
+				"/tmp/openwrt_services_ip_monitor.json": [ "read" ],
+				"/tmp/openwrt_services_system_monitor.json": [ "read" ],
+				"/tmp/openwrt_services_wifi_monitor.json": [ "read" ]
 			},
 			"uci": [ "openwrt_services" ]
 		},

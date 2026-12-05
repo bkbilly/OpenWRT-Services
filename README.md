@@ -1,6 +1,6 @@
 # OpenWrt Services (`luci-app-openwrt-services`)
 
-A LuCI web interface for managing OpenWrt monitoring services that publish router data to MQTT (ideal for Home Assistant).
+A LuCI web interface for managing OpenWrt monitoring services that publish router data to MQTT (with optional Home Assistant MQTT Auto-Discovery).
 
 ## Included Services
 
@@ -9,6 +9,8 @@ A LuCI web interface for managing OpenWrt monitoring services that publish route
 | **Network Speed** | Publishes real-time upload/download speeds (Mbit/s) for a selected interface. |
 | **IP Monitor** | Tracks device presence (`online`/`offline`, MAC, hostname) via the ARP table. |
 | **New Device Monitor** | Detects new devices joining the network via DHCP/ARP and identifies randomized MACs. |
+| **System Monitor** | Publishes CPU load, memory usage, uptime, temperature, WAN IP, and DHCP lease count. |
+| **Wi-Fi Clients** | Scans connected Wi-Fi clients via `iwinfo` and publishes client count, SSID, channel, and RSSI. |
 
 ---
 
@@ -36,9 +38,5 @@ A LuCI web interface for managing OpenWrt monitoring services that publish route
 
 After installing, log out and back into LuCI, then open **Services → OpenWrt Services**:
 
-- **Overview & MQTT:** Configure your MQTT broker host, port, and optional username/password, and view or restart running services.
-- **Network Speed:** Enable the service, choose the network interface, set the sampling interval, and set the MQTT topics.
-- **IP Monitor:** Enable the service, set the scan interval and MQTT topic, and add the IP addresses to monitor.
-- **New Device Monitor:** Enable the service, set the ARP scan interval and MQTT topic, and view recorded devices or recent logs.
-
-Click **Save & Apply** on any tab to apply changes and automatically reload the services.
+- **Overview & MQTT:** Configure your MQTT broker, enable **Home Assistant Discovery**, click **Test MQTT Connection**, view last publish status, and restart/stop services.
+- **Network Speed / IP Monitor / New Device Monitor / System Monitor / Wi-Fi Clients:** View live status, trigger an immediate scan/measurement, enable the service, configure **Retain MQTT Messages**, and click **Save & Apply**.
