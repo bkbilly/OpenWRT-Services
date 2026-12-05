@@ -28,6 +28,7 @@ jobs:
       - name: Build IPK via OpenWrt SDK container
         run: |
           mkdir -p dist-ipk
+          chmod 777 dist-ipk
           docker run --rm \
             -v "$PWD:/builder/package/luci-app-openwrt-services:ro" \
             -v "$PWD/dist-ipk:/out" \
@@ -59,6 +60,7 @@ jobs:
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
         run: |
           mkdir -p dist-apk
+          chmod 777 dist-apk
           docker run --rm \
             -v "$PWD:/src:ro" \
             -v "$PWD/dist-apk:/out" \
