@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openwrt-services
-PKG_VERSION?=1.2.0
+PKG_VERSION?=1.3.0
 PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0
@@ -43,6 +43,7 @@ define Package/luci-app-openwrt-services/install
 	$(INSTALL_BIN) ./files/etc/init.d/system_monitor $(1)/etc/init.d/system_monitor
 	$(INSTALL_BIN) ./files/etc/init.d/wifi_monitor $(1)/etc/init.d/wifi_monitor
 	$(INSTALL_BIN) ./files/etc/init.d/vpn_monitor $(1)/etc/init.d/vpn_monitor
+	$(INSTALL_BIN) ./files/etc/init.d/mqtt_commands $(1)/etc/init.d/mqtt_commands
 
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
 	$(INSTALL_BIN) ./files/etc/uci-defaults/99-openwrt-services $(1)/etc/uci-defaults/99-openwrt-services
@@ -60,6 +61,7 @@ define Package/luci-app-openwrt-services/install
 	$(INSTALL_BIN) ./files/usr/bin/system_monitor.sh $(1)/usr/bin/system_monitor.sh
 	$(INSTALL_BIN) ./files/usr/bin/wifi_monitor.sh $(1)/usr/bin/wifi_monitor.sh
 	$(INSTALL_BIN) ./files/usr/bin/vpn_monitor.sh $(1)/usr/bin/vpn_monitor.sh
+	$(INSTALL_BIN) ./files/usr/bin/mqtt_commands.sh $(1)/usr/bin/mqtt_commands.sh
 
 	$(INSTALL_DIR) $(1)/www/luci-static/resources/view/openwrt_services
 	$(INSTALL_DATA) ./htdocs/luci-static/resources/view/openwrt_services/*.js \
@@ -77,7 +79,7 @@ endef
 define Package/luci-app-openwrt-services/postinst
 #!/bin/sh
 if [ -z "$${IPKG_INSTROOT}" ]; then
-	for svc in network_speed ip_monitor new_device_monitor system_monitor wifi_monitor vpn_monitor; do
+	for svc in network_speed ip_monitor new_device_monitor system_monitor wifi_monitor vpn_monitor mqtt_commands; do
 		/etc/init.d/$$svc enable >/dev/null 2>&1 || true
 	done
 	/etc/init.d/rpcd reload >/dev/null 2>&1 || true

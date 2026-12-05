@@ -65,5 +65,13 @@
 			"type": "view",
 			"path": "openwrt_services/vpn_monitor"
 		}
+	},
+	"admin/services/openwrt_services/mqtt_commands": {
+		"title": "MQTT Commands",
+		"order": 80,
+		"action": {
+			"type": "view",
+			"path": "openwrt_services/mqtt_commands"
+		}
 	}
 }

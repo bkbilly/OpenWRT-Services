@@ -9,6 +9,7 @@ uci -q batch <<-EOF >/dev/null
 	add_list ucitrack.@openwrt_services[-1].init='system_monitor'
 	add_list ucitrack.@openwrt_services[-1].init='wifi_monitor'
 	add_list ucitrack.@openwrt_services[-1].init='vpn_monitor'
+	add_list ucitrack.@openwrt_services[-1].init='mqtt_commands'
 	commit ucitrack
 EOF
 
@@ -42,6 +43,22 @@ if ! uci -q get openwrt_services.vpn_monitor >/dev/null 2>&1; then
 		set openwrt_services.vpn_monitor.interval='30'
 		set openwrt_services.vpn_monitor.topic='openwrt/vpn'
 		set openwrt_services.vpn_monitor.retain='1'
+		commit openwrt_services
+	EOF
+fi
+
+if ! uci -q get openwrt_services.mqtt_commands >/dev/null 2>&1; then
+	uci -q batch <<-EOF >/dev/null
+		set openwrt_services.mqtt_commands=service
+		set openwrt_services.mqtt_commands.enabled='0'
+		set openwrt_services.mqtt_commands.topic_prefix='openwrt/command'
+		set openwrt_services.mqtt_commands.state_prefix='openwrt/state'
+		set openwrt_services.mqtt_commands.wan_interface='wan'
+		set openwrt_services.mqtt_commands.allow_reboot='0'
+		set openwrt_services.mqtt_commands.allow_wan_restart='0'
+		set openwrt_services.mqtt_commands.allow_wifi_reload='0'
+		set openwrt_services.mqtt_commands.allow_scan_now='0'
+		set openwrt_services.mqtt_commands.allow_leds='0'
 		commit openwrt_services
 	EOF
 fi

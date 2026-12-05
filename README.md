@@ -12,6 +12,7 @@ A LuCI web interface for managing OpenWrt monitoring services that publish route
 | **System Monitor** | Publishes CPU load, memory usage, disk free space, uptime, temperature, WAN IP, and DHCP lease count. |
 | **Wi-Fi Clients** | Scans connected Wi-Fi clients via `iwinfo` and publishes client count, SSID, channel, and RSSI. |
 | **VPN / WireGuard** | Monitors WireGuard tunnel peers, handshake times, and RX/TX traffic counters. |
+| **MQTT Commands** | Two-way MQTT control for allowlisted buttons (reboot, WAN restart, Wi-Fi reload, scan) and switches (Wi-Fi SSIDs, radios, WireGuard, firewall rules, port forwards, LEDs). |
 
 ---
 

@@ -33,7 +33,8 @@ var SERVICES = [
 	{ id: 'new_device_monitor', label: _('New Device Monitor') },
 	{ id: 'system_monitor', label: _('System Monitor') },
 	{ id: 'wifi_monitor', label: _('Wi-Fi Clients') },
-	{ id: 'vpn_monitor', label: _('VPN / WireGuard') }
+	{ id: 'vpn_monitor', label: _('VPN / WireGuard') },
+	{ id: 'mqtt_commands', label: _('MQTT Commands') }
 ];
 
 function isServiceRunning(serviceData, name) {

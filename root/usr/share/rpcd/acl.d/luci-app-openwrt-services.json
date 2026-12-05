@@ -14,9 +14,10 @@
 				"/tmp/openwrt_services_ip_monitor.json": [ "read" ],
 				"/tmp/openwrt_services_system_monitor.json": [ "read" ],
 				"/tmp/openwrt_services_wifi_monitor.json": [ "read" ],
-				"/tmp/openwrt_services_vpn_monitor.json": [ "read" ]
+				"/tmp/openwrt_services_vpn_monitor.json": [ "read" ],
+				"/tmp/openwrt_services_commands.log": [ "read" ]
 			},
-			"uci": [ "openwrt_services" ]
+			"uci": [ "openwrt_services", "wireless", "network", "firewall" ]
 		},
 		"write": {
 			"ubus": {
