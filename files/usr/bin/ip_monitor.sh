@@ -15,6 +15,8 @@ load_config() {
 	config_get INTERVAL ip_monitor interval "10"
 	config_get MQTT_TOPIC ip_monitor topic "openwrt/presence"
 	config_get_bool RETAIN ip_monitor retain 1
+	config_get HOME_LAT ip_monitor home_latitude ""
+	config_get HOME_LON ip_monitor home_longitude ""
 	config_list_foreach ip_monitor target_ip append_target_ip
 }
 
@@ -61,9 +63,17 @@ scan_once() {
 
 		host_name=$(get_hostname "$ip")
 
-		json_payload=$(awk -v ip="$ip" -v mac="$mac_addr" -v name="$host_name" -v arp="$arp_status" -v status="$status" '
+		json_payload=$(awk -v ip="$ip" -v mac="$mac_addr" -v name="$host_name" -v arp="$arp_status" -v status="$status" -v lat="$HOME_LAT" -v lon="$HOME_LON" '
 			BEGIN {
-				printf "{\"ip\":\"%s\", \"mac\":\"%s\", \"hostname\":\"%s\", \"arp_status\":\"%s\", \"status\":\"%s\"}", ip, mac, name, arp, status
+				coords = "";
+				if (lat != "" && lon != "") {
+					if (status == "online") {
+						coords = sprintf(", \"latitude\":%s, \"longitude\":%s", lat, lon);
+					} else {
+						coords = ", \"latitude\":null, \"longitude\":null";
+					}
+				}
+				printf "{\"ip\":\"%s\", \"mac\":\"%s\", \"hostname\":\"%s\", \"arp_status\":\"%s\", \"status\":\"%s\"%s}", ip, mac, name, arp, status, coords
 			}
 		')
 

@@ -105,6 +105,16 @@ return view.extend({
 			_('IPv4 addresses to monitor for presence.'));
 		o.datatype = 'ip4addr';
 
+		o = s.option(form.Value, 'home_latitude', _('Home Latitude (optional)'),
+			_('Optional Home zone latitude. When both latitude and longitude are set, online devices include coordinates so they appear in Home Assistant zones.'));
+		o.datatype = 'float';
+		o.optional = true;
+
+		o = s.option(form.Value, 'home_longitude', _('Home Longitude (optional)'),
+			_('Optional Home zone longitude. Leave empty to omit coordinates.'));
+		o.datatype = 'float';
+		o.optional = true;
+
 		return m.render().then(function(formEl) {
 			return E('div', {}, [formEl, liveSection]);
 		});
