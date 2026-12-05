@@ -1,0 +1,45 @@
+{
+	"admin/services/openwrt_services": {
+		"title": "OpenWrt Services",
+		"order": 90,
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-openwrt-services" ],
+			"uci": { "openwrt_services": true }
+		}
+	},
+	"admin/services/openwrt_services/overview": {
+		"title": "Overview & MQTT",
+		"order": 10,
+		"action": {
+			"type": "view",
+			"path": "openwrt_services/overview"
+		}
+	},
+	"admin/services/openwrt_services/network_speed": {
+		"title": "Network Speed",
+		"order": 20,
+		"action": {
+			"type": "view",
+			"path": "openwrt_services/network_speed"
+		}
+	},
+	"admin/services/openwrt_services/ip_monitor": {
+		"title": "IP Monitor",
+		"order": 30,
+		"action": {
+			"type": "view",
+			"path": "openwrt_services/ip_monitor"
+		}
+	},
+	"admin/services/openwrt_services/new_device_monitor": {
+		"title": "New Device Monitor",
+		"order": 40,
+		"action": {
+			"type": "view",
+			"path": "openwrt_services/new_device_monitor"
+		}
+	}
+}

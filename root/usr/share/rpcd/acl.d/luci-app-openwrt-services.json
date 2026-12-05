@@ -1,0 +1,24 @@
+{
+	"luci-app-openwrt-services": {
+		"description": "Grant access to OpenWrt Services configuration and status",
+		"read": {
+			"ubus": {
+				"service": [ "list" ]
+			},
+			"file": {
+				"/etc/new_device_monitor/known_devices.txt": [ "read" ],
+				"/var/log/new_device_monitor.log": [ "read" ]
+			},
+			"uci": [ "openwrt_services" ]
+		},
+		"write": {
+			"ubus": {
+				"luci": [ "setInitAction" ]
+			},
+			"file": {
+				"/etc/new_device_monitor/known_devices.txt": [ "write" ]
+			},
+			"uci": [ "openwrt_services" ]
+		}
+	}
+}

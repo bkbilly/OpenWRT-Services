@@ -1,0 +1,13 @@
+#!/bin/sh
+
+uci -q batch <<-EOF >/dev/null
+	delete ucitrack.@openwrt_services[-1]
+	add ucitrack openwrt_services
+	add_list ucitrack.@openwrt_services[-1].init='network_speed'
+	add_list ucitrack.@openwrt_services[-1].init='ip_monitor'
+	add_list ucitrack.@openwrt_services[-1].init='new_device_monitor'
+	commit ucitrack
+EOF
+
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/*
+exit 0

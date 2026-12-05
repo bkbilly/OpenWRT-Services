@@ -1,0 +1,141 @@
+name: Build & Publish OpenWrt Packages
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-ipk:
+    name: Build IPK (OpenWrt 23.05 / 24.10)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build OpenWrt IPK via SDK
+        uses: openwrt/gh-action-sdk@main
+        env:
+          ARCH: x86_64-23.05.5
+          IGNORE_ERRORS: 1
+
+      - name: Collect built IPK
+        run: |
+          mkdir -p dist-ipk
+          find bin/packages -name "luci-app-openwrt-services*.ipk" -exec cp -v {} dist-ipk/ \;
+          ls -la dist-ipk/
+
+      - name: Upload IPK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-openwrt-services-ipk
+          path: dist-ipk/*.ipk
+          if-no-files-found: error
+
+  build-apk:
+    name: Build APK & Feed (OpenWrt 25.12+)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build OpenWrt APK via SDK
+        uses: openwrt/gh-action-sdk@main
+        env:
+          ARCH: x86_64-25.12.0
+          IGNORE_ERRORS: 1
+
+      - name: Collect APK and generate signed feed index
+        env:
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: |
+          mkdir -p dist-apk
+          find bin/packages -name "luci-app-openwrt-services*.apk" -exec cp -v {} dist-apk/ \;
+
+          if [ -n "$APK_SIGNING_KEY" ]; then
+            echo "Signing APK repository index (packages.adb)..."
+            printf '%s\n' "$APK_SIGNING_KEY" > /tmp/private-key.pem
+            openssl pkey -in /tmp/private-key.pem -pubout -out dist-apk/openwrt-services.pem
+            APK_BIN=$(find staging_dir/host/bin -name "apk" -type f | head -n1)
+            if [ -n "$APK_BIN" ]; then
+              "$APK_BIN" mkndx \
+                --keys-dir dist-apk \
+                --sign /tmp/private-key.pem \
+                --output dist-apk/packages.adb \
+                dist-apk/*.apk
+            else
+              echo "Warning: host apk binary not found; skipping packages.adb generation"
+            fi
+            rm -f /tmp/private-key.pem
+          else
+            echo "APK_SIGNING_KEY secret not set; skipping packages.adb signing."
+          fi
+
+          ls -la dist-apk/
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-openwrt-services-apk
+          path: dist-apk/*
+          if-no-files-found: error
+
+      - name: Setup Pages
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-apk
+
+  deploy-pages:
+    name: Deploy APK Feed to GitHub Pages
+    needs: build-apk
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  release:
+    name: Create GitHub Release
+    needs: [build-ipk, build-apk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download IPK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: luci-app-openwrt-services-ipk
+          path: release-files
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: luci-app-openwrt-services-apk
+          path: release-files
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          generate_release_notes: true
