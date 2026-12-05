@@ -25,16 +25,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build OpenWrt IPK via SDK
-        uses: openwrt/gh-action-sdk@main
-        env:
-          ARCH: x86_64-23.05.5
-          IGNORE_ERRORS: 1
-
-      - name: Collect built IPK
+      - name: Build IPK via OpenWrt SDK container
         run: |
           mkdir -p dist-ipk
-          find bin/packages -name "luci-app-openwrt-services*.ipk" -exec cp -v {} dist-ipk/ \;
+          docker run --rm \
+            -v "$PWD:/builder/package/luci-app-openwrt-services:ro" \
+            -v "$PWD/dist-ipk:/out" \
+            openwrt/sdk:x86-64-23.05.5 \
+            bash -c '
+              make defconfig &&
+              make package/luci-app-openwrt-services/compile V=s &&
+              find bin/packages -name "luci-app-openwrt-services*.ipk" -exec cp -v {} /out/ \;
+            '
           ls -la dist-ipk/
 
       - name: Upload IPK Artifact
@@ -52,38 +54,45 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build OpenWrt APK via SDK
-        uses: openwrt/gh-action-sdk@main
-        env:
-          ARCH: x86_64-25.12.0
-          IGNORE_ERRORS: 1
-
-      - name: Collect APK and generate signed feed index
+      - name: Build APK & Feed via OpenWrt 25.12 SDK container
         env:
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
         run: |
           mkdir -p dist-apk
-          find bin/packages -name "luci-app-openwrt-services*.apk" -exec cp -v {} dist-apk/ \;
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -v "$PWD/dist-apk:/out" \
+            -e DOWNLOAD_FILE="openwrt-sdk-.*x86_64.*" \
+            -e VERSION_PATH="releases/25.12.0" \
+            -e APK_SIGNING_KEY="$APK_SIGNING_KEY" \
+            openwrt/sdk:x86-64-openwrt-25.12 \
+            bash -c '
+              set -e
+              ./setup.sh
+              ln -s /src package/luci-app-openwrt-services
+              make defconfig
+              make package/luci-app-openwrt-services/compile V=s
+              find bin/packages -name "luci-app-openwrt-services*.apk" -exec cp -v {} /out/ \;
 
-          if [ -n "$APK_SIGNING_KEY" ]; then
-            echo "Signing APK repository index (packages.adb)..."
-            printf '%s\n' "$APK_SIGNING_KEY" > /tmp/private-key.pem
-            openssl pkey -in /tmp/private-key.pem -pubout -out dist-apk/openwrt-services.pem
-            APK_BIN=$(find staging_dir/host/bin -name "apk" -type f | head -n1)
-            if [ -n "$APK_BIN" ]; then
-              "$APK_BIN" mkndx \
-                --keys-dir dist-apk \
-                --sign /tmp/private-key.pem \
-                --output dist-apk/packages.adb \
-                dist-apk/*.apk
-            else
-              echo "Warning: host apk binary not found; skipping packages.adb generation"
-            fi
-            rm -f /tmp/private-key.pem
-          else
-            echo "APK_SIGNING_KEY secret not set; skipping packages.adb signing."
-          fi
-
+              if [ -n "$APK_SIGNING_KEY" ]; then
+                echo "Signing APK repository index (packages.adb)..."
+                printf "%s\n" "$APK_SIGNING_KEY" > /tmp/private-key.pem
+                openssl pkey -in /tmp/private-key.pem -pubout -out /out/openwrt-services.pem
+                APK_BIN=$(find staging_dir/host/bin -name "apk" -type f | head -n1)
+                if [ -n "$APK_BIN" ]; then
+                  "$APK_BIN" mkndx \
+                    --keys-dir /out \
+                    --sign /tmp/private-key.pem \
+                    --output /out/packages.adb \
+                    /out/*.apk
+                else
+                  echo "Warning: host apk binary not found; skipping packages.adb"
+                fi
+                rm -f /tmp/private-key.pem
+              else
+                echo "APK_SIGNING_KEY secret not set; skipping packages.adb signing."
+              fi
+            '
           ls -la dist-apk/
 
       - name: Upload APK Artifact
