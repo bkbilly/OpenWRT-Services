@@ -9,8 +9,9 @@ A LuCI web interface for managing OpenWrt monitoring services that publish route
 | **Network Speed** | Publishes real-time upload/download speeds (Mbit/s) for a selected interface. |
 | **IP Monitor** | Tracks device presence (`online`/`offline`, MAC, hostname) via the ARP table. |
 | **New Device Monitor** | Detects new devices joining the network via DHCP/ARP and identifies randomized MACs. |
-| **System Monitor** | Publishes CPU load, memory usage, uptime, temperature, WAN IP, and DHCP lease count. |
+| **System Monitor** | Publishes CPU load, memory usage, disk free space, uptime, temperature, WAN IP, and DHCP lease count. |
 | **Wi-Fi Clients** | Scans connected Wi-Fi clients via `iwinfo` and publishes client count, SSID, channel, and RSSI. |
+| **VPN / WireGuard** | Monitors WireGuard tunnel peers, handshake times, and RX/TX traffic counters. |
 
 ---
 

@@ -13,7 +13,8 @@
 				"/tmp/openwrt_services_network_speed.json": [ "read" ],
 				"/tmp/openwrt_services_ip_monitor.json": [ "read" ],
 				"/tmp/openwrt_services_system_monitor.json": [ "read" ],
-				"/tmp/openwrt_services_wifi_monitor.json": [ "read" ]
+				"/tmp/openwrt_services_wifi_monitor.json": [ "read" ],
+				"/tmp/openwrt_services_vpn_monitor.json": [ "read" ]
 			},
 			"uci": [ "openwrt_services" ]
 		},

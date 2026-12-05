@@ -37,10 +37,14 @@ publish_ha_discovery() {
 		ha_publish_discovery "sensor" "temperature" \
 			"{\"name\":\"Router Temperature\",\"unique_id\":\"openwrt_${HA_DEVICE_ID}_temperature\",\"state_topic\":\"${MQTT_TOPIC}\",\"value_template\":\"{{ value_json.temperature_c }}\",\"unit_of_measurement\":\"°C\",\"device_class\":\"temperature\",\"state_class\":\"measurement\",\"device\":${dev}}"
 	fi
+
+	ha_publish_discovery "sensor" "disk_free_pct" \
+		"{\"name\":\"Disk Free\",\"unique_id\":\"openwrt_${HA_DEVICE_ID}_disk_free_pct\",\"state_topic\":\"${MQTT_TOPIC}\",\"value_template\":\"{{ value_json.disk_free_pct }}\",\"unit_of_measurement\":\"%\",\"state_class\":\"measurement\",\"icon\":\"mdi:harddisk\",\"device\":${dev}}"
 }
 
 sample_once() {
 	local cpu_load uptime_sec mem_info mem_total_mb mem_used_pct temp_raw temp_c="null" wan_ip="" leases=0 now json
+	local disk_target="/overlay" disk_info disk_free_pct="0.0" disk_free_mb="0.0"
 
 	cpu_load=$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo "0")
 	uptime_sec=$(awk '{printf "%d", $1}' /proc/uptime 2>/dev/null || echo "0")
@@ -77,9 +81,16 @@ sample_once() {
 
 	[ -f /tmp/dhcp.leases ] && leases=$(wc -l < /tmp/dhcp.leases 2>/dev/null || echo 0)
 
+	[ -d "$disk_target" ] || disk_target="/"
+	disk_info=$(df -k "$disk_target" 2>/dev/null | awk 'NR==2 { total=$2; avail=$4; if (total>0) printf "%.1f %.1f", (avail*100)/total, avail/1024; else print "0.0 0.0" }')
+	if [ -n "$disk_info" ]; then
+		disk_free_pct=$(echo "$disk_info" | awk '{print $1}')
+		disk_free_mb=$(echo "$disk_info" | awk '{print $2}')
+	fi
+
 	now=$(date '+%Y-%m-%d %H:%M:%S')
-	json=$(printf '{"timestamp":"%s","cpu_load":%s,"memory_total_mb":%s,"memory_used_pct":%s,"uptime_seconds":%s,"temperature_c":%s,"wan_ip":"%s","dhcp_leases":%s}' \
-		"$now" "$cpu_load" "$mem_total_mb" "$mem_used_pct" "$uptime_sec" "$temp_c" "$wan_ip" "$leases")
+	json=$(printf '{"timestamp":"%s","cpu_load":%s,"memory_total_mb":%s,"memory_used_pct":%s,"disk_free_pct":%s,"disk_free_mb":%s,"uptime_seconds":%s,"temperature_c":%s,"wan_ip":"%s","dhcp_leases":%s}' \
+		"$now" "$cpu_load" "$mem_total_mb" "$mem_used_pct" "$disk_free_pct" "$disk_free_mb" "$uptime_sec" "$temp_c" "$wan_ip" "$leases")
 
 	printf '%s\n' "$json" > "${STATUS_FILE}.tmp" && mv "${STATUS_FILE}.tmp" "$STATUS_FILE"
 	mqtt_publish "$MQTT_TOPIC" "$json" "$RETAIN"

@@ -70,7 +70,7 @@ case "$1" in
 				fi
 
 				case "$svc" in
-					network_speed|ip_monitor|system_monitor|wifi_monitor)
+					network_speed|ip_monitor|system_monitor|wifi_monitor|vpn_monitor)
 						out=$("/usr/bin/${svc}.sh" --once 2>&1)
 						rc=$?
 						json_init

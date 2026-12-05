@@ -102,7 +102,7 @@ return view.extend({
 		o.rmempty = false;
 
 		return m.render().then(function(formEl) {
-			return E('div', {}, [liveSection, formEl]);
+			return E('div', {}, [formEl, liveSection]);
 		});
 	}
 });

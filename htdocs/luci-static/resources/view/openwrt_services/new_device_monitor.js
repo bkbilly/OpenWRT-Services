@@ -49,14 +49,6 @@ return view.extend({
 		o = s.option(form.Flag, 'retain', _('Retain MQTT Messages'));
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'known_devices_file', _('Known Devices File'));
-		o.default = '/etc/new_device_monitor/known_devices.txt';
-		o.rmempty = false;
-
-		o = s.option(form.Value, 'log_file', _('Log File'));
-		o.default = '/var/log/new_device_monitor.log';
-		o.rmempty = false;
-
 		var extraSection = E('div', { 'class': 'cbi-section' }, [
 			E('h3', {}, _('Known Devices')),
 			E('div', { 'class': 'cbi-section-descr' },

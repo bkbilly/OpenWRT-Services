@@ -23,6 +23,7 @@ function renderSystemBox(raw) {
 			E('tr', { 'class': 'tr table-titles' }, [
 				E('th', { 'class': 'th' }, _('CPU Load (1m)')),
 				E('th', { 'class': 'th' }, _('Memory Used')),
+				E('th', { 'class': 'th' }, _('Disk Free')),
 				E('th', { 'class': 'th' }, _('Uptime (s)')),
 				E('th', { 'class': 'th' }, _('Temp (°C)')),
 				E('th', { 'class': 'th' }, _('WAN IP')),
@@ -32,6 +33,7 @@ function renderSystemBox(raw) {
 			E('tr', { 'class': 'tr' }, [
 				E('td', { 'class': 'td' }, String(d.cpu_load != null ? d.cpu_load : '-')),
 				E('td', { 'class': 'td' }, d.memory_used_pct != null ? d.memory_used_pct + '%' : '-'),
+				E('td', { 'class': 'td' }, d.disk_free_pct != null ? d.disk_free_pct + '% (' + d.disk_free_mb + ' MB)' : '-'),
 				E('td', { 'class': 'td' }, String(d.uptime_seconds != null ? d.uptime_seconds : '-')),
 				E('td', { 'class': 'td' }, d.temperature_c != null ? String(d.temperature_c) : '-'),
 				E('td', { 'class': 'td' }, d.wan_ip || '-'),
@@ -100,7 +102,7 @@ return view.extend({
 		o.rmempty = false;
 
 		return m.render().then(function(formEl) {
-			return E('div', {}, [liveSection, formEl]);
+			return E('div', {}, [formEl, liveSection]);
 		});
 	}
 });

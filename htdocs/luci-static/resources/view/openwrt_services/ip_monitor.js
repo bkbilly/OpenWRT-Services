@@ -106,7 +106,7 @@ return view.extend({
 		o.datatype = 'ip4addr';
 
 		return m.render().then(function(formEl) {
-			return E('div', {}, [liveSection, formEl]);
+			return E('div', {}, [formEl, liveSection]);
 		});
 	}
 });

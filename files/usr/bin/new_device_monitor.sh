@@ -26,6 +26,9 @@ publish_ha_discovery() {
 
 log_message() {
 	echo "$(date +'%Y-%m-%d %H:%M:%S') - $1" >> "$LOG_FILE"
+	if [ -f "$LOG_FILE" ] && [ "$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 600 ]; then
+		tail -n 500 "$LOG_FILE" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "$LOG_FILE"
+	fi
 }
 
 json_escape() {
