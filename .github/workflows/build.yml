@@ -55,6 +55,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Cache OpenWrt 25.12 SDK tarball
+        id: cache-sdk
+        uses: actions/cache@v4
+        with:
+          path: sdk-cache
+          key: openwrt-sdk-25.12.0-x86-64-gcc-14.3.0
+
+      - name: Download OpenWrt 25.12 SDK tarball (if not cached)
+        if: steps.cache-sdk.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p sdk-cache
+          wget -q \
+            -O sdk-cache/openwrt-sdk-25.12.0-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst \
+            "https://downloads.openwrt.org/releases/25.12.0/targets/x86/64/openwrt-sdk-25.12.0-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst"
+          echo "9f371906ce6d2f95418f69fac06df58bf9df0ffc4abed6206c30f1b547fcfc12  sdk-cache/openwrt-sdk-25.12.0-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst" | sha256sum -c -
+
       - name: Build APK & Feed via OpenWrt 25.12 SDK container
         env:
           APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
@@ -63,14 +79,13 @@ jobs:
           chmod 777 dist-apk
           docker run --rm \
             -v "$PWD:/src:ro" \
+            -v "$PWD/sdk-cache:/sdk-cache:ro" \
             -v "$PWD/dist-apk:/out" \
-            -e DOWNLOAD_FILE="openwrt-sdk-.*x86_64.*" \
-            -e VERSION_PATH="releases/25.12.0" \
             -e APK_SIGNING_KEY="$APK_SIGNING_KEY" \
             openwrt/sdk:x86-64-openwrt-25.12 \
             bash -c '
               set -e
-              ./setup.sh
+              tar --zstd -xf /sdk-cache/openwrt-sdk-25.12.0-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst --strip-components=1
               ln -s /src package/luci-app-openwrt-services
               make defconfig
               make package/luci-app-openwrt-services/compile V=s
