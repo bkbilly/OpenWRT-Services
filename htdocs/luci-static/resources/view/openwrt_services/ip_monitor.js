@@ -93,6 +93,12 @@ return view.extend({
 		o.default = '10';
 		o.rmempty = false;
 
+		o = s.option(form.Value, 'debounce_time', _('Offline Debounce Time (seconds)'),
+			_('How long a device that was online must remain unreachable before being marked offline. Set to 0 to disable.'));
+		o.datatype = 'uinteger';
+		o.default = '0';
+		o.rmempty = false;
+
 		o = s.option(form.Value, 'topic', _('Base MQTT Topic'),
 			_('Payloads are published to <topic>/<ip_with_underscores>.'));
 		o.default = 'openwrt/presence';

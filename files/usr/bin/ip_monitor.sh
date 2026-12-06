@@ -4,6 +4,7 @@
 . /usr/lib/openwrt-services/common.sh
 
 STATUS_FILE="/tmp/openwrt_services_ip_monitor.json"
+STATE_DIR="/tmp/openwrt_services_ip_monitor"
 
 append_target_ip() {
 	TARGET_IPS="${TARGET_IPS:+$TARGET_IPS }$1"
@@ -13,6 +14,10 @@ load_config() {
 	TARGET_IPS=""
 	load_mqtt_config
 	config_get INTERVAL ip_monitor interval "10"
+	config_get DEBOUNCE_TIME ip_monitor debounce_time "0"
+	case "$DEBOUNCE_TIME" in
+		''|*[!0-9]*) DEBOUNCE_TIME=0 ;;
+	esac
 	config_get MQTT_TOPIC ip_monitor topic "openwrt/presence"
 	config_get_bool RETAIN ip_monitor retain 1
 	config_get HOME_LAT ip_monitor home_latitude ""
@@ -43,9 +48,15 @@ get_hostname() {
 
 scan_once() {
 	local ip arp_output mac_addr arp_status status host_name json_payload topic_suffix
-	local devices_json="" first=1 now
+	local devices_json="" first=1 now now_epoch state_file last_seen elapsed
+
+	now_epoch=$(date +%s)
+	[ "$DEBOUNCE_TIME" -gt 0 ] && mkdir -p "$STATE_DIR"
 
 	for ip in $TARGET_IPS; do
+		topic_suffix=$(echo "$ip" | sed 's/\./_/g')
+		state_file="${STATE_DIR}/${topic_suffix}"
+
 		arp_output=$(ip neigh show "$ip")
 		mac_addr=$(echo "$arp_output" | awk '{print $5}' 2>/dev/null)
 		arp_status=$(echo "$arp_output" | awk '{print $NF}' 2>/dev/null)
@@ -57,8 +68,25 @@ scan_once() {
 
 		if echo "$arp_status" | grep -q 'REACHABLE\|STALE\|DELAY\|PERMANENT'; then
 			status="online"
+			if [ "$DEBOUNCE_TIME" -gt 0 ]; then
+				echo "$now_epoch" > "$state_file"
+			fi
 		else
 			status="offline"
+			if [ "$DEBOUNCE_TIME" -gt 0 ] && [ -f "$state_file" ]; then
+				last_seen=$(cat "$state_file" 2>/dev/null)
+				case "$last_seen" in
+					''|*[!0-9]*) last_seen=0 ;;
+				esac
+				elapsed=$((now_epoch - last_seen))
+				if [ "$elapsed" -ge 0 ] && [ "$elapsed" -lt "$DEBOUNCE_TIME" ]; then
+					status="online"
+				else
+					rm -f "$state_file"
+				fi
+			elif [ "$DEBOUNCE_TIME" -eq 0 ] && [ -f "$state_file" ]; then
+				rm -f "$state_file"
+			fi
 		fi
 
 		host_name=$(get_hostname "$ip")
@@ -77,7 +105,6 @@ scan_once() {
 			}
 		')
 
-		topic_suffix=$(echo "$ip" | sed 's/\./_/g')
 		mqtt_publish "${MQTT_TOPIC}/${topic_suffix}" "$json_payload" "$RETAIN"
 
 		if [ "$first" -eq 1 ]; then

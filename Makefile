@@ -1,8 +1,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-openwrt-services
-PKG_VERSION?=1.3.0
-PKG_RELEASE:=4
+PKG_VERSION?=1.4.0
+PKG_RELEASE:=1
 
 PKG_LICENSE:=GPL-3.0
 PKG_MAINTAINER:=bkbilly
