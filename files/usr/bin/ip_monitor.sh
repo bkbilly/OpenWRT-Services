@@ -46,27 +46,83 @@ get_hostname() {
 	echo "${hostname:-unknown}"
 }
 
+get_arp_info() {
+	ip neigh show "$1" 2>/dev/null | awk '
+		function rank(s) {
+			if (s == "REACHABLE") return 5
+			if (s == "PERMANENT") return 4
+			if (s == "DELAY") return 3
+			if (s == "PROBE") return 2
+			if (s == "STALE") return 1
+			return 0
+		}
+		NF > 0 {
+			st = $NF
+			mac = ""
+			for (i = 1; i < NF; i++) {
+				if ($i == "lladdr") {
+					mac = $(i + 1)
+					break
+				}
+			}
+			r = rank(st)
+			if (!found || r > best_rank) {
+				found = 1
+				best_rank = r
+				best_st = st
+				best_mac = mac
+			}
+		}
+		END {
+			if (!found) {
+				best_st = "FAILED"
+			}
+			if (best_mac == "") {
+				best_mac = "00:00:00:00:00:00"
+			}
+			printf "%s %s\n", best_mac, best_st
+		}
+	'
+}
+
 scan_once() {
-	local ip arp_output mac_addr arp_status status host_name json_payload topic_suffix
+	local ip arp_info mac_addr arp_status status host_name json_payload topic_suffix
 	local devices_json="" first=1 now now_epoch state_file last_seen elapsed
+	local ping_dir="" ping_ok
 
 	now_epoch=$(date +%s)
 	[ "$DEBOUNCE_TIME" -gt 0 ] && mkdir -p "$STATE_DIR"
 
+	# Actively probe non-REACHABLE IPs in parallel so stale/missing ARP entries
+	# are verified rather than treated as online.
+	for ip in $TARGET_IPS; do
+		arp_info=$(get_arp_info "$ip")
+		arp_status="${arp_info##* }"
+		case "$arp_status" in
+			REACHABLE|PERMANENT) ;;
+			*)
+				if [ -z "$ping_dir" ]; then
+					ping_dir="/tmp/openwrt_services_ip_ping.$$"
+					mkdir -p "$ping_dir"
+				fi
+				topic_suffix=$(echo "$ip" | sed 's/\./_/g')
+				( ping -c 1 -W 1 "$ip" >/dev/null 2>&1 && touch "${ping_dir}/${topic_suffix}" ) &
+				;;
+		esac
+	done
+	[ -n "$ping_dir" ] && wait
+
 	for ip in $TARGET_IPS; do
 		topic_suffix=$(echo "$ip" | sed 's/\./_/g')
 		state_file="${STATE_DIR}/${topic_suffix}"
+		ping_ok=0
+		[ -n "$ping_dir" ] && [ -f "${ping_dir}/${topic_suffix}" ] && ping_ok=1
 
-		arp_output=$(ip neigh show "$ip")
-		mac_addr=$(echo "$arp_output" | awk '{print $5}' 2>/dev/null)
-		arp_status=$(echo "$arp_output" | awk '{print $NF}' 2>/dev/null)
+		arp_info=$(get_arp_info "$ip")
+		mac_addr="${arp_info%% *}"
+		arp_status="${arp_info##* }"
 
-		if [ -z "$arp_status" ]; then
-			arp_status="FAILED"
-			mac_addr="00:00:00:00:00:00"
-		fi
-
-		if echo "$arp_status" | grep -q 'REACHABLE\|STALE\|DELAY\|PERMANENT'; then
+		if [ "$ping_ok" -eq 1 ] || [ "$arp_status" = "REACHABLE" ] || [ "$arp_status" = "PERMANENT" ]; then
 			status="online"
 			if [ "$DEBOUNCE_TIME" -gt 0 ]; then
 				echo "$now_epoch" > "$state_file"
@@ -114,6 +170,7 @@ scan_once() {
 			devices_json="${devices_json},${json_payload}"
 		fi
 	done
+	[ -n "$ping_dir" ] && rm -rf "$ping_dir"
 
 	now=$(date '+%Y-%m-%d %H:%M:%S')
 	printf '{"timestamp":"%s","devices":[%s]}\n' "$now" "$devices_json" > "${STATUS_FILE}.tmp" && mv "${STATUS_FILE}.tmp" "$STATUS_FILE"
