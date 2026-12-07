@@ -27,7 +27,7 @@
 		}
 	},
 	"admin/services/openwrt_services/ip_monitor": {
-		"title": "IP Monitor",
+		"title": "IP Presence Monitor",
 		"order": 30,
 		"action": {
 			"type": "view",
